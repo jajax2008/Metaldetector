@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#05080d" />
+  <title>MagScan — Metal & Magnet Detector</title>
+  <style>
+    :root {
+      --bg: #05080d;
+      --panel: #0d131d;
+      --panel-2: #141c2b;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #eef4ff;
+      --muted: #7f8ea8;
+      --safe: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 800;
+    }
+
+    .brand span {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .dot.live {
+      background: var(--safe);
+      box-shadow: 0 0 10px var(--safe);
+    }
+
+    .dot.detect {
+      background: var(--danger);
+      box-shadow: 0 0 12px var(--danger);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .meter-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .meter-card.alert {
+      border-color: rgba(239, 68, 68, 0.75);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.22);
+    }
+
+    .meter-card.near {
+      border-color: rgba(245, 158, 11, 0.65);
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.16);
+    }
+
+    .gauge-wrap {
+      position: relative;
+      width: 240px;
+      height: 150px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .gauge-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .readout {
+      text-align: center;
+      z-index: 2;
+      margin-bottom: 4px;
+    }
+
+    .value-main {
+      font-size: 2.75rem;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .unit {
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-left: 3px;
+    }
+
+    .delta-line {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .detect-banner {
+      width: 100%;
+      text-align: center;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      font-size: 0.84rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+
+    .detect-banner.near {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--warn);
+    }
+
+    .detect-banner.alert {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+    }
+
+    .stats-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.67rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-val {
+      margin-top: 3px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .graph-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+
+    #waveCanvas {
+      width: 100%;
+      height: 115px;
+      display: block;
+      border-radius: 12px;
+      background: #070b12;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .axes {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .axis-row {
+      display: grid;
+      grid-template-columns: 22px 1fr 64px;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .axis-tag {
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .bar-track {
+      position: relative;
+      height: 8px;
+      border-radius: 999px;
+      background: #070b12;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.06s linear;
+    }
+
+    .axis-val {
+      text-align: right;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--panel-2);
+      cursor: pointer;
+      transition: transform 0.08s, background 0.15s, border-color 0.15s;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.primary {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: rgba(56, 189, 248, 0.5);
+      font-size: 0.96rem;
+      letter-spacing: 0.04em;
+    }
+
+    button.primary.running {
+      background: linear-gradient(135deg, #b91c1c, #dc2626);
+      border-color: rgba(248, 113, 113, 0.5);
+    }
+
+    button.active-toggle {
+      border-color: rgba(56, 189, 248, 0.6);
+      background: rgba(56, 189, 248, 0.14);
+      color: #bae6fd;
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 6px;
+    }
+
+    .notice {
+      display: none;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 0.82rem;
+      line-height: 1.48;
+    }
+
+    .notice code {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 0.76rem;
+      word-break: break-all;
+      user-select: text;
+    }
+
+    .tip {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.45;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>MagScan</h1>
+        <span>3-Axis Magnetometer Metal Detector</span>
+      </div>
+      <div class="status-pill">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">IDLE</span>
+      </div>
+    </header>
+
+    <div id="noticeBox" class="notice"></div>
+
+    <section id="meterCard" class="card meter-card">
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 240 150">
+          <path d="M 24 132 A 96 96 0 0 1 216 132" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="16" stroke-linecap="round" />
+          <path id="gaugeArc" d="M 24 132 A 96 96 0 0 1 216 132" fill="none" stroke="#22c55e" stroke-width="16" stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6" />
+        </svg>
+        <div class="readout">
+          <div>
+            <span id="magVal" class="value-main">0.0</span><span class="unit">µT</span>
+          </div>
+          <div id="deltaVal" class="delta-line">Δ 0.0 µT from baseline</div>
+        </div>
+      </div>
+
+      <div id="detectBanner" class="detect-banner">Tap Start to Calibrate</div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-label">Baseline</div>
+          <div id="baseVal" class="stat-val">-- µT</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Peak</div>
+          <div id="peakVal" class="stat-val">0.0 µT</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rate</div>
+          <div id="hzVal" class="stat-val">0 Hz</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="graph-header">
+        <span>Live Magnetic Waveform</span>
+        <span id="graphScale">0 – 200 µT</span>
+      </div>
+      <canvas id="waveCanvas"></canvas>
+
+      <div class="axes">
+        <div class="axis-row">
+          <span class="axis-tag">X</span>
+          <div class="bar-track"><div id="barX" class="bar-fill" style="background:#38bdf8;"></div></div>
+          <span id="valX" class="axis-val">0.0</span>
+        </div>
+        <div class="axis-row">
+          <span class="axis-tag">Y</span>
+          <div class="bar-track"><div id="barY" class="bar-fill" style="background:#a78bfa;"></div></div>
+          <span id="valY" class="axis-val">0.0</span>
+        </div>
+        <div class="axis-row">
+          <span class="axis-tag">Z</span>
+          <div class="bar-track"><div id="barZ" class="bar-fill" style="background:#34d399;"></div></div>
+          <span id="valZ" class="axis-val">0.0</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="controls">
+        <button id="btnStart" class="primary">START SCANNER</button>
+        <button id="btnZero">ZERO BASELINE</button>
+        <button id="btnResetPeak">RESET PEAK</button>
+        <button id="btnSound" class="active-toggle">SOUND: ON</button>
+        <button id="btnVibe" class="active-toggle">VIBE: ON</button>
+      </div>
+
+      <div class="slider-wrap">
+        <div class="slider-top">
+          <span>Alert Threshold (Δ above baseline)</span>
+          <span id="threshLabel">+25 µT</span>
+        </div>
+        <input id="threshSlider" type="range" min="8" max="150" step="1" value="25" />
+      </div>
+    </section>
+
+    <div class="tip">
+      Tip: Sweep the top-back edge of your Honor X8b slowly over objects to locate the exact magnetometer sweet spot. Wave in a figure-8 if readings drift.
+    </div>
+  </div>
+
+  <script>
+    const ARC_LENGTH = 301.6;
+    const HISTORY_LEN = 140;
+
+    const els = {
+      statusDot: document.getElementById('statusDot'),
+      statusText: document.getElementById('statusText'),
+      noticeBox: document.getElementById('noticeBox'),
+      meterCard: document.getElementById('meterCard'),
+      gaugeArc: document.getElementById('gaugeArc'),
+      magVal: document.getElementById('magVal'),
+      deltaVal: document.getElementById('deltaVal'),
+      detectBanner: document.getElementById('detectBanner'),
+      baseVal: document.getElementById('baseVal'),
+      peakVal: document.getElementById('peakVal'),
+      hzVal: document.getElementById('hzVal'),
+      graphScale: document.getElementById('graphScale'),
+      waveCanvas: document.getElementById('waveCanvas'),
+      barX: document.getElementById('barX'),
+      barY: document.getElementById('barY'),
+      barZ: document.getElementById('barZ'),
+      valX: document.getElementById('valX'),
+      valY: document.getElementById('valY'),
+      valZ: document.getElementById('valZ'),
+      btnStart: document.getElementById('btnStart'),
+      btnZero: document.getElementById('btnZero'),
+      btnResetPeak: document.getElementById('btnResetPeak'),
+      btnSound: document.getElementById('btnSound'),
+      btnVibe: document.getElementById('btnVibe'),
+      threshSlider: document.getElementById('threshSlider'),
+      threshLabel: document.getElementById('threshLabel')
+    };
+
+    let sensor = null;
+    let running = false;
+    let soundOn = true;
+    let vibeOn = true;
+    let threshold = Number(els.threshSlider.value);
+
+    // Filtered readings
+    let smoothX = 0, smoothY = 0, smoothZ = 0;
+    let smoothMag = 0;
+    let baseline = null;
+    let baselineSamples = [];
+    let peakMag = 0;
+
+    // Sample rate counter
+    let sampleCount = 0;
+    let lastHzTime = performance.now();
+
+    // Audio + vibration pacing
+    let audioCtx = null;
+    let nextBeepAt = 0;
+    let lastVibeAt = 0;
+
+    // Waveform ring buffer
+    const history = new Array(HISTORY_LEN).fill(0);
+    const waveCtx = els.waveCanvas.getContext('2d');
+
+    function resizeCanvas() {
+      const rect = els.waveCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      els.waveCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+      els.waveCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+      waveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWaveform();
+    }
+
+    function showNotice(html) {
+      els.noticeBox.innerHTML = html;
+      els.noticeBox.style.display = 'block';
+    }
+
+    function hideNotice() {
+      els.noticeBox.style.display = 'none';
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playBeep(intensity01) {
+      if (!soundOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = intensity01 > 0.7 ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(420 + intensity01 * 1150, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.09 + intensity01 * 0.1, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+
+    function updateFeedback(deltaAbs) {
+      const now = performance.now();
+      const nearLevel = threshold * 0.55;
+      if (deltaAbs < nearLevel) return;
+
+      const intensity = Math.min(1, (deltaAbs - nearLevel) / (threshold * 2.5));
+      const intervalMs = Math.max(65, 420 - intensity * 355);
+
+      if (now >= nextBeepAt) {
+        playBeep(intensity);
+        nextBeepAt = now + intervalMs;
+      }
+
+      if (vibeOn && deltaAbs >= threshold && navigator.vibrate && now - lastVibeAt > 260) {
+        navigator.vibrate(intensity > 0.7 ? 55 : 25);
+        lastVibeAt = now;
+      }
+    }
+
+    function drawWaveform() {
+      const rect = els.waveCanvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (w <= 0 || h <= 0) return;
+
+      waveCtx.clearRect(0, 0, w, h);
+
+      // Auto-scale ceiling nicely
+      let maxVal = 160;
+      for (let i = 0; i < history.length; i++) {
+        if (history[i] > maxVal) maxVal = history[i];
+      }
+      const ceil = Math.ceil(maxVal / 50) * 50;
+      els.graphScale.textContent = `0 – ${ceil} µT`;
+
+      // Grid lines
+      waveCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+      waveCtx.lineWidth = 1;
+      for (let g = 1; g <= 3; g++) {
+        const gy = (h / 4) * g;
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, gy);
+        waveCtx.lineTo(w, gy);
+        waveCtx.stroke();
+      }
+
+      // Baseline + threshold reference line
+      if (baseline !== null) {
+        const alertY = h - Math.min(1, (baseline + threshold) / ceil) * (h - 14) - 7;
+        waveCtx.save();
+        waveCtx.setLineDash([4, 4]);
+        waveCtx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, alertY);
+        waveCtx.lineTo(w, alertY);
+        waveCtx.stroke();
+        waveCtx.restore();
+      }
+
+      // Waveform line
+      const stepX = w / (history.length - 1);
+      const last = history[history.length - 1];
+      const deltaAbs = baseline !== null ? Math.abs(last - baseline) : 0;
+      let stroke = '#22c55e';
+      if (deltaAbs >= threshold) stroke = '#ef4444';
+      else if (deltaAbs >= threshold * 0.55) stroke = '#f59e0b';
+
+      waveCtx.beginPath();
+      for (let i = 0; i < history.length; i++) {
+        const x = i * stepX;
+        const norm = Math.min(1, history[i] / ceil);
+        const y = h - norm * (h - 14) - 7;
+        if (i === 0) waveCtx.moveTo(x, y);
+        else waveCtx.lineTo(x, y);
+      }
+      waveCtx.strokeStyle = stroke;
+      waveCtx.lineWidth = 2.2;
+      waveCtx.lineJoin = 'round';
+      waveCtx.stroke();
+    }
+
+    function onSensorReading() {
+      if (!running || !sensor) return;
+
+      const rx = sensor.x || 0;
+      const ry = sensor.y || 0;
+      const rz = sensor.z || 0;
+
+      // Light exponential smoothing to kill jitter without lag
+      const alpha = 0.28;
+      if (sampleCount === 0 && smoothMag === 0) {
+        smoothX = rx; smoothY = ry; smoothZ = rz;
+      } else {
+        smoothX += (rx - smoothX) * alpha;
+        smoothY += (ry - smoothY) * alpha;
+        smoothZ += (rz - smoothZ) * alpha;
+      }
+
+      const mag = Math.sqrt(smoothX * smoothX + smoothY * smoothY + smoothZ * smoothZ);
+      smoothMag = mag;
+
+      // Auto-capture initial baseline from first 12 readings
+      if (baseline === null) {
+        baselineSamples.push(mag);
+        if (baselineSamples.length >= 12) {
+          baseline = baselineSamples.reduce((a, b) => a + b, 0) / baselineSamples.length;
+          els.baseVal.textContent = `${baseline.toFixed(1)} µT`;
+        }
+      }
+
+      if (mag > peakMag) {
+        peakMag = mag;
+        els.peakVal.textContent = `${peakMag.toFixed(1)} µT`;
+      }
+
+      const delta = baseline !== null ? mag - baseline : 0;
+      const deltaAbs = Math.abs(delta);
+      const sign = delta >= 0 ? '+' : '';
+
+      els.magVal.textContent = mag.toFixed(1);
+      els.deltaVal.textContent = `Δ ${sign}${delta.toFixed(1)} µT from baseline`;
+
+      // Gauge arc (0 to baseline + threshold*3)
+      const gaugeMax = Math.max(120, (baseline || 45) + threshold * 3);
+      const frac = Math.min(1, mag / gaugeMax);
+      els.gaugeArc.style.strokeDashoffset = String(ARC_LENGTH * (1 - frac));
+
+      // State styling
+      els.meterCard.classList.remove('near', 'alert');
+      els.detectBanner.classList.remove('near', 'alert');
+      els.statusDot.classList.remove('detect');
+
+      if (baseline === null) {
+        els.gaugeArc.style.stroke = '#38bdf8';
+        els.detectBanner.textContent = 'Calibrating Baseline...';
+      } else if (deltaAbs >= threshold) {
+        els.gaugeArc.style.stroke = '#ef4444';
+        els.meterCard.classList.add('alert');
+        els.detectBanner.classList.add('alert');
+        els.statusDot.classList.add('detect');
+        els.detectBanner.textContent = deltaAbs >= threshold * 2.4 ? 'STRONG MAGNET / METAL!' : 'METAL DETECTED';
+      } else if (deltaAbs >= threshold * 0.55) {
+        els.gaugeArc.style.stroke = '#f59e0b';
+        els.meterCard.classList.add('near');
+        els.detectBanner.classList.add('near');
+        els.detectBanner.textContent = 'Signal Rising — Sweep Closer';
+      } else {
+        els.gaugeArc.style.stroke = '#22c55e';
+        els.detectBanner.textContent = 'Clear — Normal Ambient Field';
+      }
+
+      // Axis bars (+/- 120 uT scale)
+      const axisPct = (v) => `${Math.min(100, (Math.abs(v) / 120) * 100).toFixed(1)}%`;
+      els.barX.style.width = axisPct(smoothX);
+      els.barY.style.width = axisPct(smoothY);
+      els.barZ.style.width = axisPct(smoothZ);
+      els.valX.textContent = smoothX.toFixed(1);
+      els.valY.textContent = smoothY.toFixed(1);
+      els.valZ.textContent = smoothZ.toFixed(1);
+
+      // Waveform push
+      history.push(mag);
+      if (history.length > HISTORY_LEN) history.shift();
+      drawWaveform();
+
+      // Audio & vibration feedback
+      if (baseline !== null) updateFeedback(deltaAbs);
+
+      // Update Hz readout
+      sampleCount++;
+      const now = performance.now();
+      if (now - lastHzTime >= 1000) {
+        els.hzVal.textContent = `${sampleCount} Hz`;
+        sampleCount = 0;
+        lastHzTime = now;
+      }
+    }
+
+    async function startScanner() {
+      hideNotice();
+      ensureAudio();
+
+      if (!('Magnetometer' in window)) {
+        showNotice(
+          '<strong>Magnetometer Web API is hidden by Chrome.</strong><br>' +
+          '1. Open <code>chrome://flags/#enable-experimental-web-platform-features</code><br>' +
+          '2. Set it to <strong>Enabled</strong> and tap <strong>Relaunch</strong>.<br>' +
+          '3. Make sure you open this page over <code>http://localhost</code> or <code>https://</code>.'
+        );
+        return;
+      }
+
+      try {
+        // Request permission if browser supports the descriptor
+        if (navigator.permissions && navigator.permissions.query) {
+          try {
+            const p = await navigator.permissions.query({ name: 'magnetometer' });
+            if (p.state === 'denied') {
+              showNotice('Magnetometer permission is denied in Chrome Site Settings for this page.');
+              return;
+            }
+          } catch {
+            // Some Chromium builds don't require explicit permission query
+          }
+        }
+
+        // Try 60Hz -> 30Hz -> default frequency
+        let created = null;
+        for (const opts of [{ frequency: 60 }, { frequency: 30 }, {}]) {
+          try {
+            created = new Magnetometer(opts);
+            break;
+          } catch {
+            // Try lower frequency
+          }
+        }
+        if (!created) throw new Error('Could not initialize Magnetometer instance.');
+
+        sensor = created;
+        baseline = null;
+        baselineSamples = [];
+        peakMag = 0;
+        smoothMag = 0;
+        sampleCount = 0;
+        lastHzTime = performance.now();
+        els.peakVal.textContent = '0.0 µT';
+        els.baseVal.textContent = 'Calibrating...';
+
+        sensor.addEventListener('reading', onSensorReading);
+        sensor.addEventListener('error', (e) => {
+          stopScanner();
+          const name = e.error ? e.error.name : 'SensorError';
+          const msg = e.error ? e.error.message : 'Unable to read magnetometer.';
+          showNotice(`<strong>${name}:</strong> ${msg}<br>Make sure you are on <code>localhost</code> or <code>https://</code> and the Chrome flag is enabled.`);
+        });
+
+        running = true;
+        sensor.start();
+
+        els.btnStart.textContent = 'STOP SCANNER';
+        els.btnStart.classList.add('running');
+        els.statusDot.classList.add('live');
+        els.statusText.textContent = 'SCANNING';
+      } catch (err) {
+        stopScanner();
+        showNotice(`<strong>Failed to start sensor:</strong> ${err.message || err}`);
+      }
+    }
+
+    function stopScanner() {
+      running = false;
+      if (sensor) {
+        try { sensor.stop(); } catch {}
+        sensor = null;
+      }
+      els.btnStart.textContent = 'START SCANNER';
+      els.btnStart.classList.remove('running');
+      els.statusDot.classList.remove('live', 'detect');
+      els.statusText.textContent = 'IDLE';
+      els.hzVal.textContent = '0 Hz';
+      els.meterCard.classList.remove('near', 'alert');
+      els.detectBanner.classList.remove('near', 'alert');
+      els.detectBanner.textContent = 'Scanner Paused';
+    }
+
+    els.btnStart.addEventListener('click', () => {
+      if (running) stopScanner();
+      else startScanner();
+    });
+
+    els.btnZero.addEventListener('click', () => {
+      if (!running) return;
+      baseline = smoothMag;
+      els.baseVal.textContent = `${baseline.toFixed(1)} µT`;
+    });
+
+    els.btnResetPeak.addEventListener('click', () => {
+      peakMag = running ? smoothMag : 0;
+      els.peakVal.textContent = `${peakMag.toFixed(1)} µT`;
+    });
+
+    els.btnSound.addEventListener('click', () => {
+      soundOn = !soundOn;
+      els.btnSound.textContent = `SOUND: ${soundOn ? 'ON' : 'OFF'}`;
+      els.btnSound.classList.toggle('active-toggle', soundOn);
+      if (soundOn) ensureAudio();
+    });
+
+    els.btnVibe.addEventListener('click', () => {
+      vibeOn = !vibeOn;
+      els.btnVibe.textContent = `VIBE: ${vibeOn ? 'ON' : 'OFF'}`;
+      els.btnVibe.classList.toggle('active-toggle', vibeOn);
+    });
+
+    els.threshSlider.addEventListener('input', () => {
+      threshold = Number(els.threshSlider.value);
+      els.threshLabel.textContent = `+${threshold} µT`;
+      drawWaveform();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+  </script>
+</body>
+</html>
